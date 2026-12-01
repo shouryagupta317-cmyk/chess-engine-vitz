@@ -1,3 +1,311 @@
 #include "Board.hpp"
+#include <sstream>
+#include <cctype>
+#include <iostream>
+#include <cstdlib>
 
-int Board::squareCount() const {return 64;}
+char pieceToChar(Piece p){
+    if (p.isEmpty()) return '.';
+    char c = '.';
+    switch (p.type){
+        case PieceType::Pawn:   c = 'p'; break;
+        case PieceType::Knight: c = 'n'; break;
+        case PieceType::Bishop: c = 'b'; break;
+        case PieceType::Rook:   c = 'r'; break;
+        case PieceType::Queen:  c = 'q'; break;
+        case PieceType::King:   c = 'k'; break;
+        default: return '.';
+    }
+    if (p.color == Color::White){
+        c = static_cast<char>(std::toupper(static_cast<char>(c)));
+    }
+    return c;
+}
+
+Piece charToPiece(char c){
+    Color color = std::isupper(static_cast<char>(c)) ? Color::White : Color::Black;
+    char lower = static_cast<char>(std::tolower(static_cast<char>(c)));
+    switch (lower){
+        case 'p': return Piece(PieceType::Pawn,   color);
+        case 'n': return Piece(PieceType::Knight, color);
+        case 'b': return Piece(PieceType::Bishop, color);
+        case 'r': return Piece(PieceType::Rook,   color);
+        case 'q': return Piece(PieceType::Queen,  color);
+        case 'k': return Piece(PieceType::King,   color);
+        default:  return Piece{};
+    }
+}
+
+Board::Board(const std::string& fen){
+    Board::loadFromFEN(fen);
+}
+
+void Board::clear(){
+    m_Squares.fill(Piece{});
+    m_sideToMove = Color::White;
+    m_castling = CastlingRights{};
+    m_enPassant = Square::None;
+    m_halfMoveClock = 0;
+    m_fullMoveClock = 1;
+    m_history.clear();
+}
+
+bool Board::loadFromFEN(const std::string& fen){
+    Board::clear();
+    std::vector<std::string> data;
+    std::string word;
+    std::istringstream iss(fen);
+    while (iss >> word){
+        data.push_back(word);
+    }
+    // data[0] = position, data[1] = move color, data[2] = castling info, data[3] = enpassant
+    // data[4] = halfmoves, data[5] = fullmoves
+    if (data.size() != 6) {clear(); return false;}
+    int j = 0;
+    for (int rank = 7; rank >= 0; rank--){
+        int file = 0;
+        while (j < static_cast<int>(data[0].size())){
+            int curr = data[0][j];
+            if (curr == '/'){j++; break;}
+            if (curr >= '1' && curr <= '8'){
+                int num = static_cast<int>(curr - '0');
+                if (file + num > 8){clear(); return false;}
+                for (int i = 0; i < num; i++){
+                    int sq = 8 * rank + file;
+                    m_Squares[sq] = Piece{};
+                    file++;
+                }
+            }
+            else{
+                if (file >= 8) {clear(); return false;}
+                Piece p = charToPiece(curr);
+                if (p.isEmpty()){clear(); return false;}
+                m_Squares[8 * rank + file] = p;
+                file++;
+            }
+            j++;
+        }
+        if (file != 8){clear(); return false;}
+    }
+    if (data[1] != "w" && data[1] != "b"){clear(); return false;}
+    m_sideToMove = (data[1] == "w" ? Color::White : Color::Black);
+    m_castling = CastlingRights{};
+    for (char c : data[2]){
+        if (c == 'K') m_castling.whiteKingSide = true;
+        if (c == 'k') m_castling.blackKingSide = true;
+        if (c == 'Q') m_castling.whiteQueenSide = true;
+        if (c == 'q') m_castling.blackQueenSide = true;
+    }
+    m_enPassant = stringToSquare(data[3]);
+    m_halfMoveClock = std::stoi(data[4]);
+    m_fullMoveClock = std::stoi(data[5]);
+    return true;
+}
+
+void Board::print() const {
+    std::cout << "+";
+    for (int i = 0; i < 17; i++) std::cout << "-";
+    std::cout << "+\n";
+    for (int rank = 7; rank >= 0; rank--){
+        std::cout << "| ";
+        for (int file = 0; file < 8; file++){
+            Piece piece = m_Squares[8 * rank + file];
+            std::cout << pieceToChar(piece) << " ";
+        }
+        std::cout << "|\n";
+    }
+    std::cout << "+";
+    for (int i = 0; i < 17; i++) std::cout << "-";
+    std::cout << "+\n";
+}
+
+std::string Board::ToFEN() const {
+    std::string fen;
+    std::array<std::string, 6> data;
+    for (int rank = 7; rank >= 0; rank--){
+        int countBlank = 0;
+        for (int file = 0; file < 8; file++){
+            int sq = 8 * rank + file;
+            char c = pieceToChar(m_Squares[sq]);
+            if (c == '.') countBlank++;
+            else{
+                if (countBlank != 0){
+                    data[0] += std::to_string(countBlank);
+                }
+                data[0] += c;
+                countBlank = 0;
+            }
+        }
+        if (countBlank != 0){
+            data[0] += std::to_string(countBlank);
+        }
+        if (rank > 0) data[0] += "/";
+    }
+    data[1] = (m_sideToMove == Color::White ? "w" : "b");
+    if (m_castling == CastlingRights{}) data[2] = "-";
+    if (m_castling.whiteKingSide) data[2] += "K";
+    if (m_castling.whiteQueenSide) data[2] += "Q";
+    if (m_castling.blackKingSide) data[2] += "k";
+    if (m_castling.blackQueenSide) data[2] += "q";
+    data[3] = squareToString(m_enPassant);
+    data[4] = std::to_string(m_halfMoveClock);
+    data[5] = std::to_string(m_fullMoveClock);
+    for (int i = 0; i < 6; i++){
+        fen += data[i];
+        if (i < 5) fen += " ";
+    }
+    return fen;
+}
+
+Piece Board::pieceAt(Square square) const {
+    if (square == Square::None) return Piece{};
+    return m_Squares[static_cast<int>(square)];
+}
+
+Color Board::sideToMove() const {
+    return m_sideToMove;
+}
+
+Square Board::enPassant() const {
+    return m_enPassant;
+}
+
+int Board::halfmoveClock() const {
+    return m_halfMoveClock;
+}
+
+int Board::fullmoveClock() const {
+    return m_fullMoveClock;
+}
+
+CastlingRights Board::castlingRights() const {
+    return m_castling;
+}
+
+void Board::makeMove(const Move& move){
+    UndoInfo undoinfo{};
+    undoinfo.move = move;
+    if (!move.isEnPassant){
+        if (move.to != Square::None){
+            undoinfo.capturedPiece = pieceAt(move.to);
+        }
+    }
+    else{
+        Square captureSquare = makeSquare(fileOf(move.to), rankOf(move.from));
+        undoinfo.capturedPiece = pieceAt(captureSquare);
+    }
+    undoinfo.prevCastling = m_castling;
+    undoinfo.prevEnPassant = m_enPassant;
+    undoinfo.prevHalfmoveClock = m_halfMoveClock;
+    m_history.push_back(undoinfo);
+    Piece moving = pieceAt(move.from);
+    m_Squares[static_cast<int>(move.from)] = Piece{};
+    m_Squares[static_cast<int>(move.to)] = moving;
+    if (move.promotion != PieceType::None){
+        m_Squares[static_cast<int>(move.to)].type = move.promotion;
+    }
+    if (move.isEnPassant){
+        m_Squares[static_cast<int>(makeSquare(fileOf(move.to), rankOf(move.from)))] = Piece{};
+    }
+    if (move.isCastling){
+        if (move.to == Square::g1){
+            Piece movingRook = pieceAt(Square::h1);
+            m_Squares[static_cast<int>(Square::h1)] = Piece{};
+            m_Squares[static_cast<int>(Square::f1)] = movingRook;
+        }
+        else if (move.to == Square::c1){
+            Piece movingRook = pieceAt(Square::a1);
+            m_Squares[static_cast<int>(Square::a1)] = Piece{};
+            m_Squares[static_cast<int>(Square::d1)] = movingRook;
+        }
+        else if (move.to == Square::g8){
+            Piece movingRook = pieceAt(Square::h8);
+            m_Squares[static_cast<int>(Square::h8)] = Piece{};
+            m_Squares[static_cast<int>(Square::f8)] = movingRook;
+        }
+        else{
+            Piece movingRook = pieceAt(Square::a8);
+            m_Squares[static_cast<int>(Square::a8)] = Piece{};
+            m_Squares[static_cast<int>(Square::d8)] = movingRook;
+        }
+    }
+    m_enPassant = Square::None;
+    if (moving.type == PieceType::Pawn && std::abs(rankOf(move.from) - rankOf(move.to)) == 2){
+        m_enPassant = makeSquare(fileOf(move.from), (rankOf(move.from) + rankOf(move.to)) / 2);
+    }
+    if (undoinfo.capturedPiece != Piece{} || moving.type == PieceType::Pawn){
+        m_halfMoveClock = 0;
+    }
+    else m_halfMoveClock++;
+    if (m_sideToMove == Color::Black){
+        m_fullMoveClock++;
+    }
+    if (moving.type == PieceType::King){
+        if (m_sideToMove == Color::White){
+            m_castling.whiteKingSide = false;
+            m_castling.whiteQueenSide = false;
+        }
+        else{
+            m_castling.blackKingSide = false;
+            m_castling.blackQueenSide = false;
+        }
+    }
+    if (move.from == Square::h1 || move.to == Square::h1){
+        m_castling.whiteKingSide = false;
+    }
+    if (move.from == Square::a1 || move.to == Square::a1){
+        m_castling.whiteQueenSide = false;
+    }
+    if (move.from == Square::h8 || move.to == Square::h8){
+        m_castling.blackKingSide = false;
+    }
+    if (move.from == Square::a8 || move.to == Square::a8){
+        m_castling.blackQueenSide = false;
+    }
+    m_sideToMove = opposite(m_sideToMove);
+}
+
+void Board::undoMove(){
+    UndoInfo undoinfo = m_history.back();
+    Move move = undoinfo.move;
+    m_history.pop_back();
+    m_sideToMove = opposite(m_sideToMove);
+    if (m_sideToMove == Color::Black) m_fullMoveClock--;
+    m_halfMoveClock = undoinfo.prevHalfmoveClock;
+    m_enPassant = undoinfo.prevEnPassant;
+    m_castling = undoinfo.prevCastling;
+    Piece moving = pieceAt(move.to);
+    m_Squares[static_cast<int>(move.to)] = Piece{};
+    m_Squares[static_cast<int>(move.from)] = moving;
+    if (move.promotion != PieceType::None){
+        m_Squares[static_cast<int>(move.from)] = Piece{PieceType::Pawn, m_sideToMove};
+    }
+    if (move.isEnPassant){
+        m_Squares[static_cast<int>(makeSquare(fileOf(move.to), rankOf(move.from)))] = Piece{PieceType::Pawn, opposite(m_sideToMove)};
+    }
+    else{
+        m_Squares[static_cast<int>(move.to)] = undoinfo.capturedPiece;
+    }
+    if (move.isCastling){
+        if (move.to == Square::g1){
+            Piece movingRook = pieceAt(Square::f1);
+            m_Squares[static_cast<int>(Square::f1)] = Piece{};
+            m_Squares[static_cast<int>(Square::h1)] = movingRook;
+        }
+        else if (move.to == Square::c1){
+            Piece movingRook = pieceAt(Square::d1);
+            m_Squares[static_cast<int>(Square::d1)] = Piece{};
+            m_Squares[static_cast<int>(Square::a1)] = movingRook;
+        }
+        else if (move.to == Square::g8){
+            Piece movingRook = pieceAt(Square::f8);
+            m_Squares[static_cast<int>(Square::f8)] = Piece{};
+            m_Squares[static_cast<int>(Square::h8)] = movingRook;
+        }
+        else{
+            Piece movingRook = pieceAt(Square::d8);
+            m_Squares[static_cast<int>(Square::d8)] = Piece{};
+            m_Squares[static_cast<int>(Square::a8)] = movingRook;
+        }
+    }
+}

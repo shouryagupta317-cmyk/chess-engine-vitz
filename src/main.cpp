@@ -2,7 +2,8 @@
 #include <iostream>
 
 int main(){
-    Board board;
-    std::cout << board.squareCount() << std::endl;
+    Board b;
+    b.loadFromFEN(b.START_FEN);
+    b.print();
     return 0;
 }
