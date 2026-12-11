@@ -1,9 +1,9 @@
-#include "Board.hpp"
-#include <iostream>
+#include "Uci.hpp"
 
-int main(){
-    Board b;
-    b.loadFromFEN(b.START_FEN);
-    b.print();
+int main() {
+    MaterialEvaluator evaluator;
+    AlphaBetaSearcher searcher;
+    Uci uci(searcher, evaluator);
+    uci.loop();
     return 0;
 }

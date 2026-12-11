@@ -309,3 +309,117 @@ void Board::undoMove(){
         }
     }
 }
+
+bool Board::isSquareAttacked(Square sq, Color byColor) const {
+    int rank = rankOf(sq);
+    int file = fileOf(sq);
+    // knight attack
+    std::array<std::array<int, 2>, 8> knightOffset = {{{1, 2}, {1, -2}, {-1, 2}, {-1, -2},
+                                                     {2, 1}, {2, -1}, {-2, -1}, {-2, 1}}};
+    for (int i = 0; i < 8; i++){
+        int n_file = file + knightOffset[i][0];
+        int n_rank = rank + knightOffset[i][1];
+        if (n_rank >= 0 && n_rank < 8 && n_file >= 0 && n_file < 8 &&
+            pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::Knight, byColor}) return true;
+    }
+    // pawn attack
+    std::array<std::array<int, 2>, 4> pawnOffset = {{{1, -1}, {-1, -1}, {1, 1}, {-1, 1}}};
+    for (int i = 0; i < 4; i++){
+        int n_file = file + pawnOffset[i][0];
+        int n_rank = rank + pawnOffset[i][1];
+        if (byColor == Color::White && n_rank > rank) continue;
+        if (byColor == Color::Black && n_rank < rank) continue;
+        if (n_rank >= 0 && n_rank < 8 && n_file >= 0 && n_file < 8){
+            if (pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::Pawn, byColor}) return true;
+        }
+    }
+    // king attack
+    std::array<std::array<int, 2>, 8> kingOffset = {{{1, -1}, {-1, -1}, {1, 1}, {-1, 1}, {1, 0},
+                                                    {0, 1}, {-1, 0}, {0, -1}}};
+    for (int i = 0; i < 8; i++){
+        int n_file = file + kingOffset[i][0];
+        int n_rank = rank + kingOffset[i][1];
+        if (n_rank >= 0 && n_rank < 8 && n_file >= 0 && n_file < 8){
+            if (pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::King, byColor}) return true;
+        }
+    }
+    // rook attack + queen on horizontal or vertical attack
+    for (int n_file = file - 1; n_file >= 0; n_file--){
+        if (pieceAt(makeSquare(n_file, rank)) == Piece{}) continue;
+        else if (pieceAt(makeSquare(n_file, rank)) == Piece{PieceType::Rook, byColor}) return true;
+        else if (pieceAt(makeSquare(n_file, rank)) == Piece{PieceType::Queen, byColor}) return true;
+        else break;
+    }
+    for (int n_file = file + 1; n_file < 8; n_file++){
+        if (pieceAt(makeSquare(n_file, rank)) == Piece{}) continue;
+        else if (pieceAt(makeSquare(n_file, rank)) == Piece{PieceType::Rook, byColor}) return true;
+        else if (pieceAt(makeSquare(n_file, rank)) == Piece{PieceType::Queen, byColor}) return true;
+        else break;
+    }
+    for (int n_rank = rank + 1; n_rank < 8; n_rank++){
+        if (pieceAt(makeSquare(file, n_rank)) == Piece{}) continue;
+        else if (pieceAt(makeSquare(file, n_rank)) == Piece{PieceType::Rook, byColor}) return true;
+        else if (pieceAt(makeSquare(file, n_rank)) == Piece{PieceType::Queen, byColor}) return true;
+        else break;
+    }
+    for (int n_rank = rank - 1; n_rank >= 0; n_rank--){
+        if (pieceAt(makeSquare(file, n_rank)) == Piece{}) continue;
+        else if (pieceAt(makeSquare(file, n_rank)) == Piece{PieceType::Rook, byColor}) return true;
+        else if (pieceAt(makeSquare(file, n_rank)) == Piece{PieceType::Queen, byColor}) return true;
+        else break;
+    }
+    // diagonal attack by bishop or queen
+    for (int offset = 1; offset < 8; offset++){
+        int n_file = file + offset;
+        int n_rank = rank + offset;
+        if (n_file >= 0 && n_file < 8 && n_rank >= 0 && n_rank < 8){
+            if (pieceAt(makeSquare(n_file, n_rank)) == Piece{}) continue;
+            else if (pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::Bishop, byColor}) return true;
+            else if (pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::Queen, byColor}) return true;
+            else break;
+        }
+    }
+    for (int offset = -1; offset > -8; offset--){
+        int n_file = file + offset;
+        int n_rank = rank + offset;
+        if (n_file >= 0 && n_file < 8 && n_rank >= 0 && n_rank < 8){
+            if (pieceAt(makeSquare(n_file, n_rank)) == Piece{}) continue;
+            else if (pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::Bishop, byColor}) return true;
+            else if (pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::Queen, byColor}) return true;
+            else break;
+        }
+    }
+    for (int offset = 1; offset < 8; offset++){
+        int n_file = file + offset;
+        int n_rank = rank - offset;
+        if (n_file >= 0 && n_file < 8 && n_rank >= 0 && n_rank < 8){
+            if (pieceAt(makeSquare(n_file, n_rank)) == Piece{}) continue;
+            else if (pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::Bishop, byColor}) return true;
+            else if (pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::Queen, byColor}) return true;
+            else break;
+        }
+    }
+    for (int offset = -1; offset > -8; offset--){
+        int n_file = file + offset;
+        int n_rank = rank - offset;
+        if (n_file >= 0 && n_file < 8 && n_rank >= 0 && n_rank < 8){
+            if (pieceAt(makeSquare(n_file, n_rank)) == Piece{}) continue;
+            else if (pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::Bishop, byColor}) return true;
+            else if (pieceAt(makeSquare(n_file, n_rank)) == Piece{PieceType::Queen, byColor}) return true;
+            else break;
+        }
+    }
+    return false;
+}
+
+bool Board::isInCheck(Color c) const {
+    for (int rank = 0; rank < 8; rank++){
+        for (int file = 0; file < 8; file++){
+            Square sq = makeSquare(file, rank);
+            if (pieceAt(sq) == Piece{PieceType::King, c}){
+                return isSquareAttacked(sq, opposite(c));
+            }
+        }
+    }
+    return false;
+}

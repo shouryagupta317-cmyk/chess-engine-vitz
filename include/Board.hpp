@@ -30,4 +30,6 @@ public:
     int fullmoveClock() const;
     void makeMove(const Move& move);
     void undoMove();
+    bool isSquareAttacked(Square sq, Color byColor) const;
+    bool isInCheck(Color color) const;
 };
