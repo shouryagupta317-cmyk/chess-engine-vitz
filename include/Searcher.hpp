@@ -26,6 +26,7 @@ public:
 class AlphaBetaSearcher : public ISearcher{
 private:
     int alphabeta(Board& board, int depth, int ply, int alpha, int beta, const IEvaluator& evaluator, std::uint64_t& nodes);
+    int quiscence(Board& board, int alpha, int beta, const IEvaluator& evaluator, std::uint64_t& nodes);
 public:
     SearchResult search(Board& board, int depth, const IEvaluator& evaluator) override ;
 };

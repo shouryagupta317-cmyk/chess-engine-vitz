@@ -1,7 +1,7 @@
 #include "Uci.hpp"
 
 int main() {
-    MaterialEvaluator evaluator;
+    PsqtEvaluator evaluator;
     AlphaBetaSearcher searcher;
     Uci uci(searcher, evaluator);
     uci.loop();

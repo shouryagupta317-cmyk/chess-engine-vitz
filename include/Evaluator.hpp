@@ -11,3 +11,8 @@ class MaterialEvaluator : public IEvaluator{
 public:
     int evaluate(const Board& board) const override;
 };
+
+class PsqtEvaluator : public IEvaluator{
+public:
+    int evaluate(const Board& board) const override;
+};
