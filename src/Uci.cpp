@@ -63,7 +63,7 @@ void Uci::loop(){
             }
         }
         else if (data[0] == "go"){
-            int depth = 4;
+            int depth = 5;
             int i;
             for (i = 1; i + 1 < static_cast<int>(data.size()); i++){
                 if (data[i] == "depth"){

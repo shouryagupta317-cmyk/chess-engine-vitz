@@ -1,6 +1,10 @@
 #include "Evaluator.hpp"
 #include "Board.hpp"
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <fstream>
+#include <stdexcept>
 
 namespace{
     int pieceValue(PieceType type){
@@ -143,5 +147,71 @@ int PsqtEvaluator::evaluate(const Board& board) const {
     }
     if (board.sideToMove() == Color::White) return eval;
     else return -eval;
+}
+
+NeuralEvaluator::NeuralEvaluator(const std::string& weightsPath){
+    m_w1.resize(768 * 128);
+    m_b1.resize(128);
+    m_w2.resize(128 * 32);
+    m_b2.resize(32);
+    m_w3.resize(32);
+    std::ifstream in(weightsPath, std::ios::binary);
+    if (!in){
+        throw std::runtime_error("error opening weights file\n");
+    }
+    auto readFloats = [&](float* dest, std::size_t count){
+        in.read(reinterpret_cast<char*>(dest), static_cast<std::streamsize>(count * sizeof(float)));
+        if (!in){
+            throw std::runtime_error("unexpected eof\n");
+        }
+    };
+    readFloats(m_w1.data(), m_w1.size());
+    readFloats(m_b1.data(), m_b1.size());
+    readFloats(m_w2.data(), m_w2.size());
+    readFloats(m_b2.data(), m_b2.size());
+    readFloats(m_w3.data(), m_w3.size());
+    readFloats(&m_b3, 1);
+}
+
+int NeuralEvaluator::evaluate(const Board& board) const{
+    // finally, after many days it is completed
+    std::array<float, 128> h1{};
+    for (int i = 0; i < 128; i++){
+        h1[i] = m_b1[i];
+    }
+    for (int rank = 0; rank < 8; rank++){
+        for (int file = 0; file < 8; file++){
+            Piece p = board.pieceAt(makeSquare(file, rank));
+            if (p.isEmpty()) continue;
+            int plane = (p.color == board.sideToMove() ? 0 : 6) + static_cast<int>(p.type) - 1;
+            int mapRank = (board.sideToMove() == Color::White ? rank : 7 - rank);
+            int idx = 64 * plane + 8 * mapRank + file;
+            for (int i = 0; i < 128; i++){
+                h1[i] += m_w1[idx * 128 + i];
+            }
+        }
+    }
+    for (int i = 0; i < 128; i++){
+        h1[i] = std::clamp(h1[i], 0.0f, 1.0f);
+    }
+    std::array<float, 32> h2;
+    for (int i = 0; i < 32; i++){
+        h2[i] = m_b2[i];
+    }
+    for (int i = 0; i < 128; i++){
+        if (h1[i] == 0.0f) continue;
+        for (int j = 0; j < 32; j++){
+            h2[j] += h1[i] * m_w2[i * 32 + j];
+        }
+    }
+    for (int i = 0; i < 32; i++){
+        h2[i] = std::clamp(h2[i], 0.0f, 1.0f);
+    }
+    float eval = m_b3;
+    for (int i = 0; i < 32; i++){
+        if (h2[i] == 0.0f) continue;
+        eval += h2[i] * m_w3[i];
+    }
+    return static_cast<int>(std::round(eval * 400.0f));
 }
 

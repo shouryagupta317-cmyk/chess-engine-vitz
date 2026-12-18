@@ -117,6 +117,9 @@ int AlphaBetaSearcher::alphabeta(Board& board, int depth, int ply, int alpha, in
         }
         return 0;
     }
+    if (board.isRepetition() || board.halfmoveClock() >= 100){
+        return 0;
+    }
     if (depth <= 0){
         return quiscence(board, alpha, beta, evaluator, nodes);
     }

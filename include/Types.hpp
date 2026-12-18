@@ -67,4 +67,5 @@ struct UndoInfo{
     CastlingRights prevCastling;
     Square prevEnPassant = Square::None;
     int prevHalfmoveClock = 0;
+    std::uint64_t prevHash = 0;
 };
